@@ -140,6 +140,54 @@ button.link:hover {
   color: #6b7280;
 }
 
+.small {
+  font-size: 0.8rem;
+}
+
+.health-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.health-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.health-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.92rem;
+}
+
+.health-list li .muted {
+  margin-left: auto;
+  font-size: 0.8rem;
+}
+
+.dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.dot-up {
+  background: #16a34a;
+}
+
+.dot-down {
+  background: #dc2626;
+}
+
+.dot-checking {
+  background: #d1d5db;
+}
+
 .error {
   color: #dc2626;
   font-size: 0.9rem;

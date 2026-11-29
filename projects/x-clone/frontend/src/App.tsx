@@ -1,10 +1,12 @@
 import { useState } from 'react'
+import HealthOverview from './components/HealthOverview'
 import LoginForm from './components/LoginForm'
 import Profile from './components/Profile'
 import RegisterForm from './components/RegisterForm'
 import { Session } from './types'
 
 type AuthMode = 'register' | 'login'
+type Page = 'app' | 'status'
 
 function App() {
   const [session, setSession] = useState<Session | null>(() => {
@@ -12,6 +14,7 @@ function App() {
     return stored ? JSON.parse(stored) : null
   })
   const [mode, setMode] = useState<AuthMode>('register')
+  const [page, setPage] = useState<Page>('app')
 
   const handleAuthenticated = (nextSession: Session, token: string) => {
     localStorage.setItem('session', JSON.stringify(nextSession))
@@ -26,6 +29,19 @@ function App() {
     setMode('register')
   }
 
+  if (page === 'status') {
+    return (
+      <main className="container">
+        <header className="header">
+          <h1>X-Clone</h1>
+          <p>System status</p>
+          <button className="secondary" onClick={() => setPage('app')}>Back to app</button>
+        </header>
+        <HealthOverview />
+      </main>
+    )
+  }
+
   if (session) {
     return (
       <main className="container">
@@ -33,6 +49,7 @@ function App() {
           <h1>X-Clone</h1>
           <p>Logged in as <strong>{session.username}</strong> ({session.email})</p>
           <button className="secondary" onClick={logout}>Log out</button>
+          <button className="secondary" onClick={() => setPage('status')}>System status</button>
         </header>
         <section className="card">
           <h2 className="card-title">Your profile (from GET /me)</h2>
@@ -47,6 +64,7 @@ function App() {
       <header className="header">
         <h1>X-Clone</h1>
         <p>{mode === 'register' ? 'Create an account to get started.' : 'Welcome back.'}</p>
+        <button className="secondary" onClick={() => setPage('status')}>System status</button>
       </header>
       {mode === 'register'
         ? <RegisterForm onRegistered={handleAuthenticated} />
