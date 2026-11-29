@@ -1,14 +1,18 @@
 import { useState } from 'react'
+import LoginForm from './components/LoginForm'
 import RegisterForm from './components/RegisterForm'
 import { Session } from './types'
+
+type AuthMode = 'register' | 'login'
 
 function App() {
   const [session, setSession] = useState<Session | null>(() => {
     const stored = localStorage.getItem('session')
     return stored ? JSON.parse(stored) : null
   })
+  const [mode, setMode] = useState<AuthMode>('register')
 
-  const handleRegistered = (nextSession: Session, token: string) => {
+  const handleAuthenticated = (nextSession: Session, token: string) => {
     localStorage.setItem('session', JSON.stringify(nextSession))
     localStorage.setItem('token', token)
     setSession(nextSession)
@@ -18,6 +22,7 @@ function App() {
     localStorage.removeItem('session')
     localStorage.removeItem('token')
     setSession(null)
+    setMode('register')
   }
 
   if (session) {
@@ -39,9 +44,20 @@ function App() {
     <main className="container">
       <header className="header">
         <h1>X-Clone</h1>
-        <p>Create an account to get started.</p>
+        <p>{mode === 'register' ? 'Create an account to get started.' : 'Welcome back.'}</p>
       </header>
-      <RegisterForm onRegistered={handleRegistered} />
+      {mode === 'register'
+        ? <RegisterForm onRegistered={handleAuthenticated} />
+        : <LoginForm onLoggedIn={handleAuthenticated} />}
+      <p className="switch">
+        {mode === 'register' ? 'Already have an account?' : 'New here?'}{' '}
+        <button
+          className="link"
+          onClick={() => setMode(mode === 'register' ? 'login' : 'register')}
+        >
+          {mode === 'register' ? 'Log in' : 'Create an account'}
+        </button>
+      </p>
     </main>
   )
 }

@@ -22,6 +22,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 builder.Services.AddScoped<PasswordHasher<User>>();
 builder.Services.AddScoped<RegistrationService>();
+builder.Services.AddScoped<LoginService>();
 builder.Services.AddSingleton<TokenService>();
 
 string jwtKey = builder.Configuration["Jwt:Key"]
@@ -93,6 +94,20 @@ app.MapPost("/register", async (RegisterRequest request, RegistrationService reg
     catch (EmailTakenException ex)
     {
         return Results.Conflict(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/login", async (LoginRequest request, LoginService login, TokenService tokens, CancellationToken ct) =>
+{
+    try
+    {
+        User user = await login.AuthenticateAsync(request, ct);
+        string token = tokens.Issue(user);
+        return Results.Ok(new { user.Id, user.Username, user.Email, token });
+    }
+    catch (InvalidCredentialsException)
+    {
+        return Results.Unauthorized();
     }
 });
 

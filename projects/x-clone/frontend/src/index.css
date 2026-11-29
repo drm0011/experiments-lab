@@ -85,6 +85,25 @@ button.secondary {
   margin-top: 0.75rem;
 }
 
+button.link {
+  background: none;
+  color: #1d9bf0;
+  font-weight: 600;
+  padding: 0;
+}
+
+button.link:hover {
+  background: none;
+  text-decoration: underline;
+}
+
+.switch {
+  text-align: center;
+  color: #6b7280;
+  font-size: 0.9rem;
+  margin-top: 1rem;
+}
+
 .error {
   color: #dc2626;
   font-size: 0.9rem;
