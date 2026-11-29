@@ -1,3 +1,5 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using System.Text;
 using Identity.Service.Contracts;
 using Identity.Service.Data;
@@ -33,6 +35,7 @@ string jwtAudience = builder.Configuration["Jwt:Audience"] ?? "x-clone";
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuerSigningKey = true,
@@ -110,6 +113,15 @@ app.MapPost("/login", async (LoginRequest request, LoginService login, TokenServ
         return Results.Unauthorized();
     }
 });
+
+app.MapGet("/me", (ClaimsPrincipal principal) =>
+    Results.Ok(new
+    {
+        id = principal.FindFirstValue(JwtRegisteredClaimNames.Sub),
+        username = principal.FindFirstValue(JwtRegisteredClaimNames.UniqueName),
+        email = principal.FindFirstValue(JwtRegisteredClaimNames.Email)
+    }))
+    .RequireAuthorization();
 
 app.Run();
 

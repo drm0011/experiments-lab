@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import LoginForm from './components/LoginForm'
+import Profile from './components/Profile'
 import RegisterForm from './components/RegisterForm'
 import { Session } from './types'
 
@@ -34,7 +35,8 @@ function App() {
           <button className="secondary" onClick={logout}>Log out</button>
         </header>
         <section className="card">
-          <p>Tweets come next (US-3). For now the identity slice is complete.</p>
+          <h2 className="card-title">Your profile (from GET /me)</h2>
+          <Profile session={session} onSessionExpired={logout} />
         </section>
       </main>
     )

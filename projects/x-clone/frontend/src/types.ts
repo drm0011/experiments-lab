@@ -16,3 +16,9 @@ export type Session = {
   username: string
   email: string
 }
+
+export type MeResponse = {
+  id: string
+  username: string
+  email: string
+}
