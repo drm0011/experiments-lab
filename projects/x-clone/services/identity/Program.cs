@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text;
 using Identity.Service.Contracts;
 using Identity.Service.Data;
+using Identity.Service.Exceptions;
 using Identity.Service.Models;
 using Identity.Service.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -26,6 +27,9 @@ builder.Services.AddScoped<PasswordHasher<User>>();
 builder.Services.AddScoped<RegistrationService>();
 builder.Services.AddScoped<LoginService>();
 builder.Services.AddSingleton<TokenService>();
+
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+builder.Services.AddProblemDetails();
 
 string jwtKey = builder.Configuration["Jwt:Key"]
     ?? throw new InvalidOperationException("Jwt:Key is not configured.");
@@ -71,6 +75,8 @@ using (IServiceScope scope = app.Services.CreateScope())
 
 app.UseCors();
 
+app.UseExceptionHandler();
+
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -80,38 +86,16 @@ app.MapGet("/health", () => Results.Ok(new { service = "identity", status = "ok"
 
 app.MapPost("/register", async (RegisterRequest request, RegistrationService registration, TokenService tokens, CancellationToken ct) =>
 {
-    try
-    {
-        User user = await registration.RegisterAsync(request, ct);
-        string token = tokens.Issue(user);
-        return Results.Ok(new { user.Id, user.Username, user.Email, token });
-    }
-    catch (ArgumentException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
-    catch (UsernameTakenException ex)
-    {
-        return Results.Conflict(new { error = ex.Message });
-    }
-    catch (EmailTakenException ex)
-    {
-        return Results.Conflict(new { error = ex.Message });
-    }
+    User user = await registration.RegisterAsync(request, ct);
+    string token = tokens.Issue(user);
+    return Results.Ok(new { user.Id, user.Username, user.Email, token });
 });
 
 app.MapPost("/login", async (LoginRequest request, LoginService login, TokenService tokens, CancellationToken ct) =>
 {
-    try
-    {
-        User user = await login.AuthenticateAsync(request, ct);
-        string token = tokens.Issue(user);
-        return Results.Ok(new { user.Id, user.Username, user.Email, token });
-    }
-    catch (InvalidCredentialsException)
-    {
-        return Results.Unauthorized();
-    }
+    User user = await login.AuthenticateAsync(request, ct);
+    string token = tokens.Issue(user);
+    return Results.Ok(new { user.Id, user.Username, user.Email, token });
 });
 
 app.MapGet("/me", (ClaimsPrincipal principal) =>

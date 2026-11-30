@@ -1,12 +1,11 @@
 using Identity.Service.Contracts;
 using Identity.Service.Data;
+using Identity.Service.Exceptions;
 using Identity.Service.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Service.Services;
-
-public class InvalidCredentialsException() : Exception("Invalid username or password.");
 
 public class LoginService(AppDbContext dbContext, PasswordHasher<User> passwordHasher)
 {

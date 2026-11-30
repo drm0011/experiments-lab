@@ -1,5 +1,6 @@
 using Identity.Service.Contracts;
 using Identity.Service.Data;
+using Identity.Service.Exceptions;
 using Identity.Service.Models;
 using Identity.Service.Services;
 using Microsoft.AspNetCore.Identity;

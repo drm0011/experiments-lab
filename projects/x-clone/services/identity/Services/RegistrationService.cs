@@ -1,14 +1,11 @@
 using Identity.Service.Contracts;
 using Identity.Service.Data;
+using Identity.Service.Exceptions;
 using Identity.Service.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Identity.Service.Services;
-
-public class UsernameTakenException(string username) : Exception($"Username '{username}' is already taken.");
-
-public class EmailTakenException(string email) : Exception($"Email '{email}' is already registered.");
 
 public class RegistrationService(AppDbContext dbContext, PasswordHasher<User> passwordHasher)
 {
