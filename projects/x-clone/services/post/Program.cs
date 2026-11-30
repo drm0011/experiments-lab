@@ -104,3 +104,5 @@ app.MapGet("/posts", async (ClaimsPrincipal principal, PostService posts, Cancel
 }).RequireAuthorization();
 
 app.Run();
+
+public partial class Program { }
