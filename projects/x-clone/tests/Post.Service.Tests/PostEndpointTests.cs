@@ -13,7 +13,8 @@ namespace Post.Service.Tests;
 
 public class PostApiFactory : WebApplicationFactory<Program>
 {
-    public const string TestJwtKey = "test-signing-key-0123456789abcdef0123456789abcdef";
+    public static readonly string TestJwtKey =
+        Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
 
     public static string TestConnectionString =>
         Environment.GetEnvironmentVariable("TEST_DB_CONNECTION")
