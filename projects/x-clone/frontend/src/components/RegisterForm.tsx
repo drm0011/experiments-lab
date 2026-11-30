@@ -1,7 +1,6 @@
 import { FormEvent, useState } from 'react'
-import { RegisterResponse, Session } from '../types'
-
-const IDENTITY_URL = import.meta.env.VITE_IDENTITY_URL ?? 'http://localhost:8091'
+import { ApiError, register } from '../api'
+import { Session } from '../types'
 
 function RegisterForm({ onRegistered }: { onRegistered: (session: Session, token: string) => void }) {
   const [username, setUsername] = useState('')
@@ -15,20 +14,10 @@ function RegisterForm({ onRegistered }: { onRegistered: (session: Session, token
     setError('')
     setBusy(true)
     try {
-      const response = await fetch(`${IDENTITY_URL}/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, email, password }),
-      })
-      if (response.ok) {
-        const data: RegisterResponse = await response.json()
-        onRegistered({ username: data.username, email: data.email }, data.token)
-      } else {
-        const body = await response.json().catch(() => ({}))
-        setError(body.error ?? `Request failed (${response.status})`)
-      }
-    } catch {
-      setError('Cannot reach the identity service.')
+      const data = await register(username, email, password)
+      onRegistered({ username: data.username, email: data.email }, data.token)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Cannot reach the identity service.')
     } finally {
       setBusy(false)
     }

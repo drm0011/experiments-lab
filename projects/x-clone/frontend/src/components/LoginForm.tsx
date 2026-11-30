@@ -1,7 +1,6 @@
 import { FormEvent, useState } from 'react'
-import { LoginResponse, Session } from '../types'
-
-const IDENTITY_URL = import.meta.env.VITE_IDENTITY_URL ?? 'http://localhost:8091'
+import { ApiError, login } from '../api'
+import { Session } from '../types'
 
 function LoginForm({ onLoggedIn }: { onLoggedIn: (session: Session, token: string) => void }) {
   const [username, setUsername] = useState('')
@@ -14,21 +13,10 @@ function LoginForm({ onLoggedIn }: { onLoggedIn: (session: Session, token: strin
     setError('')
     setBusy(true)
     try {
-      const response = await fetch(`${IDENTITY_URL}/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
-      })
-      if (response.ok) {
-        const data: LoginResponse = await response.json()
-        onLoggedIn({ username: data.username, email: data.email }, data.token)
-      } else if (response.status === 401) {
-        setError('Invalid username or password.')
-      } else {
-        setError(`Request failed (${response.status})`)
-      }
-    } catch {
-      setError('Cannot reach the identity service.')
+      const data = await login(username, password)
+      onLoggedIn({ username: data.username, email: data.email }, data.token)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Cannot reach the identity service.')
     } finally {
       setBusy(false)
     }

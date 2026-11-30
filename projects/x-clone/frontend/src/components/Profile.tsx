@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
+import { ApiError, me } from '../api'
 import { MeResponse, Session } from '../types'
-
-const IDENTITY_URL = import.meta.env.VITE_IDENTITY_URL ?? 'http://localhost:8091'
 
 function Profile({ session, onSessionExpired }: { session: Session; onSessionExpired: () => void }) {
   const [profile, setProfile] = useState<MeResponse | null>(null)
@@ -9,27 +8,20 @@ function Profile({ session, onSessionExpired }: { session: Session; onSessionExp
 
   useEffect(() => {
     let cancelled = false
-    const token = localStorage.getItem('token')
+    const token = localStorage.getItem('token') ?? ''
 
     const load = async () => {
       try {
-        const response = await fetch(`${IDENTITY_URL}/me`, {
-          headers: { Authorization: `Bearer ${token}` },
-        })
-        if (response.status === 401) {
-          onSessionExpired()
-          return
-        }
-        if (!response.ok) {
-          setError(`Profile request failed (${response.status})`)
-          return
-        }
-        const data: MeResponse = await response.json()
+        const data = await me(token)
         if (!cancelled) {
           setProfile(data)
         }
-      } catch {
-        setError('Cannot reach the identity service.')
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          onSessionExpired()
+          return
+        }
+        setError(err instanceof Error ? err.message : 'Cannot reach the identity service.')
       }
     }
 
