@@ -7,6 +7,7 @@ using Microsoft.IdentityModel.Tokens;
 using Post.Service.Contracts;
 using Post.Service.Data;
 using Post.Service.Exceptions;
+using Post.Service.Outbox;
 using Post.Service.Services;
 using PostEntity = Post.Service.Models.Post;
 
@@ -24,6 +25,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<PostService>();
+builder.Services.AddHostedService<OutboxRelay>();
 
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddProblemDetails();

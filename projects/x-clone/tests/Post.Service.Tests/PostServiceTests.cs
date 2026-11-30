@@ -43,6 +43,21 @@ public class PostServiceTests
         Assert.Single(db.Posts);
     }
 
+    [Fact]
+    public async Task Create_writes_an_outbox_message_with_the_post()
+    {
+        AppDbContext db = NewDbContext();
+        PostService service = NewService(db);
+
+        PostEntity post = await service.CreateAsync(Guid.NewGuid(), new CreatePostRequest("outbox me"));
+
+        Post.Service.Models.OutboxMessage message = Assert.Single(db.OutboxMessages);
+        Assert.Equal("PostCreated", message.EventType);
+        Assert.Equal("post.created", message.RoutingKey);
+        Assert.Null(message.PublishedAt);
+        Assert.Contains(post.Id.ToString(), message.Payload);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]

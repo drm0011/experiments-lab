@@ -1,7 +1,10 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Post.Service.Contracts;
 using Post.Service.Data;
 using Post.Service.Exceptions;
+using Post.Service.Models;
+using XClone.Contracts;
 using PostEntity = Post.Service.Models.Post;
 
 namespace Post.Service.Services;
@@ -25,7 +28,18 @@ public class PostService(AppDbContext dbContext, TimeProvider timeProvider)
             CreatedAt = timeProvider.GetUtcNow().UtcDateTime
         };
 
+        PostCreated payload = new(post.Id, post.AuthorId, post.Content, post.CreatedAt);
+        OutboxMessage outbox = new()
+        {
+            Id = Guid.NewGuid(),
+            EventType = nameof(PostCreated),
+            RoutingKey = "post.created",
+            Payload = JsonSerializer.Serialize(payload),
+            CreatedAt = post.CreatedAt
+        };
+
         dbContext.Posts.Add(post);
+        dbContext.OutboxMessages.Add(outbox);
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return post;
