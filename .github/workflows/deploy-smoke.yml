@@ -3,6 +3,7 @@ name: deploy-smoke
 on:
   push:
     branches: [main]
+  workflow_dispatch:
     paths:
       - 'k8s/**'
       - 'projects/x-clone/**'
@@ -54,7 +55,8 @@ jobs:
           kubectl create secret generic postgres-secret \
             --from-literal=DB_PASSWORD="${{ secrets.XCLONE_DB_PASSWORD }}" \
             --from-literal=IDENTITY_CONNECTION_STRING="${{ secrets.XCLONE_IDENTITY_CONNECTION_STRING }}" \
-            --from-literal=JWT_KEY="${{ secrets.XCLONE_JWT_KEY }}"
+            --from-literal=JWT_KEY="${{ secrets.XCLONE_JWT_KEY }}" \
+            --from-literal=POSTS_CONNECTION_STRING="${{ secrets.XCLONE_POSTS_CONNECTION_STRING }}"
           kubectl apply -f k8s/
           kubectl rollout status deploy/identity --timeout=180s
           kubectl rollout status deploy/post --timeout=180s
@@ -79,6 +81,21 @@ jobs:
               curl -s -w " [%{http_code}]" "http://localhost:$port/health"
               echo
             done
+            echo "\$ register user via identity (expect 200)"
+            SMOKE_USER="smoke${RANDOM}"
+            REGISTER_RESPONSE=$(curl -s -X POST http://localhost:18091/register               -H "Content-Type: application/json"               -d "{\"username\":\"${SMOKE_USER}\",\"email\":\"${SMOKE_USER}@example.com\",\"password\":\"password123\"}")
+            SMOKE_TOKEN=$(printf '%s' "$REGISTER_RESPONSE" | python3 -c "import json,sys; print(json.load(sys.stdin)['token'])")
+            echo "registered: ${SMOKE_USER}"
+            echo "\$ create post via post service (expect 201)"
+            POST_STATUS=$(curl -s -o /tmp/post-response.json -w "%{http_code}" -X POST http://localhost:18092/posts               -H "Content-Type: application/json" -H "Authorization: Bearer ${SMOKE_TOKEN}"               -d '{"content":"deploy-smoke post"}')
+            cat /tmp/post-response.json
+            echo " [${POST_STATUS}]"
+            echo "\$ list own posts via post service (expect the smoke post present)"
+            POST_COUNT=$(curl -s http://localhost:18092/posts -H "Authorization: Bearer ${SMOKE_TOKEN}" | python3 -c "import json,sys; print(len(json.load(sys.stdin)))")
+            echo "posts listed: ${POST_COUNT}"
+            if [ "$POST_STATUS" != "201" ] || [ "$POST_COUNT" -lt 1 ]; then
+              echo "FAIL: post flow broken"; exit 1
+            fi
             echo "\$ GET frontend (expect 200)"
             curl -s -o /dev/null -w "[%{http_code}]" http://localhost:15174
             echo
