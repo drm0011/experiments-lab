@@ -1,6 +1,7 @@
-import { LoginResponse, MeResponse, RegisterResponse } from './types'
+import { LoginResponse, MeResponse, PostResponse, RegisterResponse } from './types'
 
 const IDENTITY_URL = import.meta.env.VITE_IDENTITY_URL ?? 'http://localhost:8091'
+const POSTS_URL = import.meta.env.VITE_POSTS_URL ?? 'http://localhost:8092'
 
 export class ApiError extends Error {
   status: number
@@ -12,8 +13,8 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${IDENTITY_URL}${path}`, init)
+async function request<T>(baseUrl: string, path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${baseUrl}${path}`, init)
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
     throw new ApiError(
@@ -25,7 +26,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export function register(username: string, email: string, password: string): Promise<RegisterResponse> {
-  return request('/register', {
+  return request(IDENTITY_URL, '/register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, email, password }),
@@ -33,7 +34,7 @@ export function register(username: string, email: string, password: string): Pro
 }
 
 export function login(username: string, password: string): Promise<LoginResponse> {
-  return request('/login', {
+  return request(IDENTITY_URL, '/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, password }),
@@ -41,7 +42,21 @@ export function login(username: string, password: string): Promise<LoginResponse
 }
 
 export function me(token: string): Promise<MeResponse> {
-  return request('/me', {
+  return request(IDENTITY_URL, '/me', {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+}
+
+export function createPost(content: string, token: string): Promise<PostResponse> {
+  return request(POSTS_URL, '/posts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ content }),
+  })
+}
+
+export function listPosts(token: string): Promise<PostResponse[]> {
+  return request(POSTS_URL, '/posts', {
     headers: { Authorization: `Bearer ${token}` },
   })
 }
