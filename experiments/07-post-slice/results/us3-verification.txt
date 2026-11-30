@@ -1,0 +1,40 @@
+# US-3 verification - 2026-11-30T11:04:15+01:00
+
+## Unauthenticated request is rejected
+$ GET /posts (no token)
+[401]
+
+## Register evidence23191 via identity
+$ POST /register
+{'id': '7b3e028d-5242-4353-a603-b104e0ff69e0', 'username': 'evidence23191'}
+
+## Create a post (trimmed, 201)
+$ POST /posts
+{"id":"97ed1c38-dd11-4d55-b8d4-28f6a1d59dcf","authorId":"7b3e028d-5242-4353-a603-b104e0ff69e0","content":"First post from the post-service slice","createdAt":"2026-11-30T10:04:16.6732915Z"} [201]
+
+## Validation rejects empty content (400)
+$ POST /posts {content: "   "}
+[400]
+
+## Own feed (200)
+$ GET /posts
+[
+    {
+        "id": "97ed1c38-dd11-4d55-b8d4-28f6a1d59dcf",
+        "authorId": "7b3e028d-5242-4353-a603-b104e0ff69e0",
+        "content": "First post from the post-service slice",
+        "createdAt": "2026-11-30T10:04:16.673291Z"
+    }
+]
+
+## Outbox relay published PostCreated (2s poll)
+$ psql -c "SELECT event type/routing/published FROM OutboxMessages"
+  EventType  |  RoutingKey  | published 
+-------------+--------------+-----------
+ PostCreated | post.created | t
+ PostCreated | post.created | t
+(2 rows)
+
+
+## RabbitMQ exchange exists
+{"arguments":{},"auto_delete":false,"durable":true,"incoming":[],"internal":fals
