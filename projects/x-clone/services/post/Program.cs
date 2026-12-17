@@ -25,6 +25,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<PostService>();
+builder.Services.AddSingleton<IOutboxPublisher, RabbitMqOutboxPublisher>();
 builder.Services.AddHostedService<OutboxRelay>();
 
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();

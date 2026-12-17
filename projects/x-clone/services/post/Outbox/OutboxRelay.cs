@@ -1,16 +1,16 @@
-using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Post.Service.Data;
 using Post.Service.Models;
-using RabbitMQ.Client;
 
 namespace Post.Service.Outbox;
 
 public class OutboxRelay(
     IServiceScopeFactory scopeFactory,
-    IConfiguration configuration,
+    IOutboxPublisher publisher,
+    TimeProvider timeProvider,
     ILogger<OutboxRelay> logger) : BackgroundService
 {
+    public const int BatchSize = 20;
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -41,7 +41,13 @@ public class OutboxRelay(
         }
     }
 
-    private async Task PublishPendingAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// One relay pass: publishes the oldest pending messages (at most <see cref="BatchSize"/>)
+    /// and only then marks them as published. If publishing throws, nothing is marked, so the
+    /// batch is retried on the next pass (at-least-once delivery).
+    /// </summary>
+    /// <returns>The number of messages published in this pass.</returns>
+    public async Task<int> PublishPendingAsync(CancellationToken cancellationToken)
     {
         using IServiceScope scope = scopeFactory.CreateScope();
         AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -49,44 +55,24 @@ public class OutboxRelay(
         List<OutboxMessage> pending = await db.OutboxMessages
             .Where(m => m.PublishedAt == null)
             .OrderBy(m => m.CreatedAt)
-            .Take(20)
+            .Take(BatchSize)
             .ToListAsync(cancellationToken);
 
         if (pending.Count == 0)
         {
-            return;
+            return 0;
         }
 
-        string host = configuration["RabbitMq:Host"] ?? "localhost";
-        string exchange = configuration["RabbitMq:Exchange"] ?? "xclone.events";
+        await publisher.PublishAsync(pending, cancellationToken);
 
-        ConnectionFactory factory = new() { HostName = host };
-        await using IConnection connection = await factory.CreateConnectionAsync(cancellationToken);
-        await using IChannel channel = await connection.CreateChannelAsync(cancellationToken: cancellationToken);
-        await channel.ExchangeDeclareAsync(
-            exchange, ExchangeType.Topic, durable: true, autoDelete: false, cancellationToken: cancellationToken);
-
+        DateTime publishedAt = timeProvider.GetUtcNow().UtcDateTime;
         foreach (OutboxMessage message in pending)
         {
-            BasicProperties properties = new()
-            {
-                DeliveryMode = DeliveryModes.Persistent,
-                ContentType = "application/json",
-                Type = message.EventType
-            };
-
-            await channel.BasicPublishAsync(
-                exchange,
-                message.RoutingKey,
-                mandatory: false,
-                basicProperties: properties,
-                body: Encoding.UTF8.GetBytes(message.Payload),
-                cancellationToken: cancellationToken);
-
-            message.PublishedAt = DateTime.UtcNow;
+            message.PublishedAt = publishedAt;
         }
 
         await db.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Published {Count} outbox message(s)", pending.Count);
+        return pending.Count;
     }
 }

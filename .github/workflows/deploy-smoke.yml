@@ -72,38 +72,55 @@ jobs:
           kubectl port-forward svc/timeline 18094:8094 >/tmp/pf4.log 2>&1 &
           kubectl port-forward svc/frontend 15174:5174 >/tmp/pf5.log 2>&1 &
           sleep 8
+          # Every check records its own failure; the step fails at the end if ANY check failed,
+          # so one broken service can no longer hide behind another service's 200.
+          FAILED=""
           {
             echo "# deploy-smoke - $(date -Iseconds)"
             echo
             for pair in "identity:18091" "post:18092" "follow:18093" "timeline:18094"; do
               name="${pair%%:*}"; port="${pair##*:}"
               echo "\$ GET /health $name (expect 200)"
-              curl -s -w " [%{http_code}]" "http://localhost:$port/health"
-              echo
+              STATUS=$(curl -s -o /tmp/health-$name.json -w "%{http_code}" "http://localhost:$port/health" || true)
+              cat /tmp/health-$name.json 2>/dev/null || true
+              echo " [${STATUS}]"
+              [ "$STATUS" = "200" ] || FAILED="$FAILED health:$name"
             done
             echo "\$ register user via identity (expect 200)"
             SMOKE_USER="smoke${RANDOM}"
-            REGISTER_RESPONSE=$(curl -s -X POST http://localhost:18091/register               -H "Content-Type: application/json"               -d "{\"username\":\"${SMOKE_USER}\",\"email\":\"${SMOKE_USER}@example.com\",\"password\":\"password123\"}")
-            SMOKE_TOKEN=$(printf '%s' "$REGISTER_RESPONSE" | python3 -c "import json,sys; print(json.load(sys.stdin)['token'])")
-            echo "registered: ${SMOKE_USER}"
+            REGISTER_STATUS=$(curl -s -o /tmp/register-response.json -w "%{http_code}" -X POST http://localhost:18091/register \
+              -H "Content-Type: application/json" \
+              -d "{\"username\":\"${SMOKE_USER}\",\"email\":\"${SMOKE_USER}@example.com\",\"password\":\"password123\"}" || true)
+            SMOKE_TOKEN=$(python3 -c "import json; print(json.load(open('/tmp/register-response.json')).get('token', ''))" 2>/dev/null || true)
+            echo "registered: ${SMOKE_USER} [${REGISTER_STATUS}]"
+            [ "$REGISTER_STATUS" = "200" ] && [ -n "$SMOKE_TOKEN" ] || FAILED="$FAILED register"
             echo "\$ create post via post service (expect 201)"
-            POST_STATUS=$(curl -s -o /tmp/post-response.json -w "%{http_code}" -X POST http://localhost:18092/posts               -H "Content-Type: application/json" -H "Authorization: Bearer ${SMOKE_TOKEN}"               -d '{"content":"deploy-smoke post"}')
-            cat /tmp/post-response.json
+            POST_STATUS=$(curl -s -o /tmp/post-response.json -w "%{http_code}" -X POST http://localhost:18092/posts \
+              -H "Content-Type: application/json" -H "Authorization: Bearer ${SMOKE_TOKEN}" \
+              -d '{"content":"deploy-smoke post"}' || true)
+            cat /tmp/post-response.json 2>/dev/null || true
             echo " [${POST_STATUS}]"
+            [ "$POST_STATUS" = "201" ] || FAILED="$FAILED create-post"
             echo "\$ list own posts via post service (expect the smoke post present)"
-            POST_COUNT=$(curl -s http://localhost:18092/posts -H "Authorization: Bearer ${SMOKE_TOKEN}" | python3 -c "import json,sys; print(len(json.load(sys.stdin)))")
+            POST_COUNT=$(curl -s http://localhost:18092/posts -H "Authorization: Bearer ${SMOKE_TOKEN}" \
+              | python3 -c "import json,sys; print(len(json.load(sys.stdin)))" 2>/dev/null || echo 0)
             echo "posts listed: ${POST_COUNT}"
-            if [ "$POST_STATUS" != "201" ] || [ "$POST_COUNT" -lt 1 ]; then
-              echo "FAIL: post flow broken"; exit 1
-            fi
+            [ "${POST_COUNT:-0}" -ge 1 ] 2>/dev/null || FAILED="$FAILED list-posts"
             echo "\$ GET frontend (expect 200)"
-            curl -s -o /dev/null -w "[%{http_code}]" http://localhost:15174
+            FRONTEND_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:15174 || true)
+            echo "[${FRONTEND_STATUS}]"
+            [ "$FRONTEND_STATUS" = "200" ] || FAILED="$FAILED frontend"
             echo
+            if [ -n "$FAILED" ]; then echo "RESULT: FAIL ->$FAILED"; else echo "RESULT: PASS (all checks)"; fi
           } > smoke-results.txt
           cat smoke-results.txt
-          grep -q "200" smoke-results.txt || { echo "FAIL: health check failed"; exit 1; }
+          if [ -n "$FAILED" ]; then
+            echo "FAIL: deploy-smoke checks failed:$FAILED"
+            exit 1
+          fi
 
       - name: Upload smoke evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: smoke-results
