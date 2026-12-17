@@ -22,3 +22,10 @@ export type MeResponse = {
   username: string
   email: string
 }
+
+export type PostResponse = {
+  id: string
+  authorId: string
+  content: string
+  createdAt: string
+}
