@@ -42,6 +42,9 @@ services:
     build:
       context: .
       dockerfile: services/post/Dockerfile
+    environment:
+      ConnectionStrings__PostsDb: "Host=postgres;Port=5432;Database=posts_db;Username=xclone;Password=xclone-dev"
+      RabbitMq__Host: rabbitmq
     ports:
       - "8092:8080"
     depends_on:

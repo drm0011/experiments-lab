@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/contracts/">
+    <Project Path="contracts/XClone.Contracts/XClone.Contracts.csproj" />
+  </Folder>
   <Folder Name="/services/" />
   <Folder Name="/services/follow/">
     <Project Path="services/follow/Follow.Service.csproj" />
@@ -14,5 +17,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Identity.Service.Tests/Identity.Service.Tests.csproj" />
+    <Project Path="tests/Post.Service.Tests/Post.Service.Tests.csproj" />
   </Folder>
 </Solution>

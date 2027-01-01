@@ -16,6 +16,19 @@ spec:
         - name: post
           image: ghcr.io/drm0011/xclone-post:latest
           imagePullPolicy: IfNotPresent
+          env:
+            - name: ConnectionStrings__PostsDb
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTS_CONNECTION_STRING
+            - name: Jwt__Key
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: JWT_KEY
+            - name: RabbitMq__Host
+              value: rabbitmq
           ports:
             - containerPort: 8080
           readinessProbe:

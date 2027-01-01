@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import Composer from './components/Composer'
 import HealthOverview from './components/HealthOverview'
 import LoginForm from './components/LoginForm'
+import PostList from './components/PostList'
 import Profile from './components/Profile'
 import RegisterForm from './components/RegisterForm'
 import { Session } from './types'
@@ -15,6 +17,7 @@ function App() {
   })
   const [mode, setMode] = useState<AuthMode>('register')
   const [page, setPage] = useState<Page>('app')
+  const [refreshKey, setRefreshKey] = useState(0)
 
   const handleAuthenticated = (nextSession: Session, token: string) => {
     localStorage.setItem('session', JSON.stringify(nextSession))
@@ -54,6 +57,14 @@ function App() {
         <section className="card">
           <h2 className="card-title">Your profile (from GET /me)</h2>
           <Profile session={session} onSessionExpired={logout} />
+        </section>
+        <section>
+          <h2 className="section-title">Post a tweet</h2>
+          <Composer onPosted={() => setRefreshKey(key => key + 1)} />
+        </section>
+        <section>
+          <h2 className="section-title">Your posts</h2>
+          <PostList refreshKey={refreshKey} />
         </section>
       </main>
     )
